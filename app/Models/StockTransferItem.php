@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use App\Traits\LogsActivity;
+
+class StockTransferItem extends Model
+{
+    use HasFactory, LogsActivity;
+
+    protected $fillable = [
+        'stock_transfer_id',
+        'product_id',
+        'batch_id',
+        'quantity',
+    ];
+
+    protected $casts = [
+        'quantity' => 'integer',
+    ];
+
+    public function stockTransfer()
+    {
+        return $this->belongsTo(StockTransfer::class);
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(ProductBatch::class, 'batch_id');
+    }
+}
