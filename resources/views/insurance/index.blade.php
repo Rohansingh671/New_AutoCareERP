@@ -11,9 +11,9 @@
             <p class="text-gray-500 dark:text-gray-400">Manage vehicle insurance claims</p>
         </div>
         <div class="flex gap-2">
-            <a href="{{ route('insurance.active') }}" class="inline-flex items-center px-4 py-2 bg-green-100 dark:bg-green-700 text-green-700 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-600 transition-colors">
+            <button type="button" @click.prevent="openTab('{{ route('insurance.active') }}', 'Active Insurance Policies', 'fa-shield-alt')" class="inline-flex items-center px-4 py-2 bg-green-100 dark:bg-green-700 text-green-700 dark:text-green-300 rounded-lg hover:bg-green-200 dark:hover:bg-green-600 transition-colors">
                 <i class="fas fa-shield-alt mr-2"></i> Active Policies
-            </a>
+            </button>
         </div>
     </div>
 

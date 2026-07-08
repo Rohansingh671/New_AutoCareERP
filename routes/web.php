@@ -165,6 +165,7 @@ Route::middleware('auth')->group(function () {
         Route::post('bills/{bill}/payment', [BillController::class, 'recordPayment'])->name('bills.payment');
         Route::get('bills/{bill}/duplicate', [BillController::class, 'duplicate'])->name('bills.duplicate');
         Route::post('bills/{bill}/cancel', [BillController::class, 'cancel'])->name('bills.cancel');
+        Route::get('bills/{bill}/insurance-details', [BillController::class, 'insuranceDetails'])->name('bills.insurance.details');
     });
 
 // Sales Profile

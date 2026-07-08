@@ -394,7 +394,7 @@ function supplierAutocomplete() {
                 this.showDropdown = this.results.length > 0;
             } catch (e) {
                 this.results = [];
-                this.showDropdown = false;
+                this.showDropdown = false; 
             }
         },
 

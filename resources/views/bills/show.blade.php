@@ -661,9 +661,15 @@
             @endphp
             @if($insuranceItems->count() > 0)
             <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-                <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4">
-                    <i class="fas fa-shield-virus mr-2 text-blue-500"></i>Insurance Details
-                </h3>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
+                        <i class="fas fa-shield-virus mr-2 text-blue-500"></i>Insurance Details
+                    </h3>
+                    <a href="{{ route('bills.insurance.details', $bill) }}"
+                        class="inline-flex items-center px-3 py-1.5 text-sm bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+                        <i class="fas fa-eye mr-2"></i> View Full Insurance Details
+                    </a>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 dark:bg-gray-700">
@@ -761,8 +767,8 @@
                     <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
                         <i class="fas fa-calendar-alt mr-2 text-primary-500"></i>EMI Schedule
                     </h3>
-                    <a href="{{ route('emis.show', $bill->emi) }}" class="text-sm text-primary-500 hover:underline">
-                        View Full Details <i class="fas fa-arrow-right ml-1"></i>
+                    <a href="{{ route('emis.show', $bill->emi) }}" class="inline-flex items-center px-3 py-1.5 text-sm bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+                        <i class="fas fa-eye mr-2"></i> View Full EMI Details
                     </a>
                 </div>
 

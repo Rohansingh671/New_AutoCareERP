@@ -225,7 +225,7 @@ function categoryTransferForm() {
             this.items.forEach((item, index) => {
                 if (item.product_id) {
                     this.loadAvailableQty(index);
-                }
+                } 
             });
         },
         async loadAvailableQty(index) {

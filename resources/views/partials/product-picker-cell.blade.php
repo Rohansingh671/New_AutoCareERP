@@ -124,11 +124,11 @@
                     </button>
                     <template x-for="p in pickerProducts(item)" :key="p.id"> 
                         <button type="button"
-                            @click="if(p.stock_quantity > 0) { item.product_id = p.id; onProductPick(item, index, p); isOpen = false }"
-                            :class="p.stock_quantity <= 0 ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-700/40' : 'hover:bg-primary-50 dark:hover:bg-gray-700'"
-                            :disabled="p.stock_quantity <= 0"
+                            @click="if(pkCanSelectProduct(p)) { item.product_id = p.id; onProductPick(item, index, p); isOpen = false }"
+                            :class="!pkCanSelectProduct(p) ? 'opacity-50 cursor-not-allowed bg-gray-100 dark:bg-gray-700/40' : 'hover:bg-primary-50 dark:hover:bg-gray-700'"
+                            :disabled="!pkCanSelectProduct(p)"
                             class="w-full text-left px-3 py-2 text-sm border-b border-gray-100 dark:border-gray-700 last:border-0 text-gray-800 dark:text-white"
-                            x-text="pkProductOptionLabel(p) + (p.stock_quantity <= 0 ? ' (Out of Stock)' : '')">
+                            x-text="pkProductOptionLabel(p) + (!pkCanSelectProduct(p) ? ' (Out of Stock)' : '')">
                         </button>
                     </template>
                     <div x-show="pickerProducts(item).length === 0" class="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 italic">

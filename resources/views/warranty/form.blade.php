@@ -85,12 +85,12 @@
                         $endDateField = $preselectedComponent . '_warranty_end_date';
                         $warrantyDuration = $billItem->$durationField ?? 0;
                         $endDate = $billItem->$endDateField ? \Carbon\Carbon::parse($billItem->$endDateField) : null;
-                        $daysLeft = $endDate && $endDate->isFuture() ? now()->diffInDays($endDate) : 0;
+                        $daysLeft = $endDate && $endDate->isFuture() ? (int) round(now()->diffInDays($endDate, true)) : 0;
                         @endphp
                         <p class="text-xs text-gray-500 dark:text-gray-400">Warranty Period</p>
                         <p class="text-sm font-semibold text-gray-800 dark:text-white">{{ $warrantyDuration }} months</p>
                         @if($endDate)
-                        <p class="text-xs text-gray-500 mt-1">Valid until {{ $endDate->format('d M Y') }}</p>
+                        <p class="text-xs text-gray-500 mt-1">Valid until {{ display_date($billItem->$endDateField, 'd M Y') }}</p>
                         <p class="text-xs {{ $daysLeft <= 30 ? 'text-orange-500' : 'text-green-500' }}">{{ $daysLeft }} days remaining</p>
                         @endif
                     </div>
@@ -158,7 +158,7 @@
                 $hasWarranty = $billItem->$durationField && $billItem->$endDateField;
                 $isActive = $hasWarranty && \Carbon\Carbon::parse($billItem->$endDateField)->isFuture();
                 $endDate = $isActive ? \Carbon\Carbon::parse($billItem->$endDateField) : null;
-                $daysLeft = $isActive ? now()->diffInDays($endDate) : 0;
+                $daysLeft = $endDate && $endDate->isFuture() ? (int) round(now()->diffInDays($endDate, true)) : 0;
                 $isExpiringSoon = $isActive && $daysLeft <= 30;
                     @endphp
 
@@ -185,7 +185,7 @@
                         </div>
                         <p class="font-semibold text-gray-800 dark:text-white">{{ $comp['label'] }}</p>
                         @if($isActive)
-                        <p class="text-xs text-gray-500 mt-1">Until {{ $endDate->format('d M Y') }}</p>
+                        <p class="text-xs text-gray-500 mt-1">Until {{  display_date($billItem->$endDateField, 'd M Y') }}</p>
                         <p class="text-xs text-gray-400">{{ $billItem->$durationField }} months warranty</p>
                         @elseif($hasWarranty && !$isActive)
                         <p class="text-xs text-red-500 mt-1">Expired</p>

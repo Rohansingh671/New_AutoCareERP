@@ -23,7 +23,7 @@ class BillItem extends Model
         
         // Warranty fields
         'has_warranty',
-        'warranty_duration',  // Keep for backward compatibility
+        'warranty_duration',
         'warranty_type',
         'warranty_start_date',
         'warranty_end_date',
@@ -103,6 +103,7 @@ class BillItem extends Model
         'insurance_status_color',
         'insurance_days_remaining',
         'insurance_is_expiring_soon',
+        'insurance_status_label', // Add this for better display
     ];
 
     public function bill()
@@ -120,6 +121,11 @@ class BillItem extends Model
         return $this->hasMany(WarrantyClaim::class);
     }
 
+    public function insuranceClaims()
+    {
+        return $this->hasMany(InsuranceClaim::class, 'bill_item_id');
+    }
+
     /**
      * Get battery serial numbers as array
      */
@@ -133,13 +139,193 @@ class BillItem extends Model
         $numbers = explode("\n", $this->battery_serial_numbers);
         return array_filter(array_map('trim', $numbers));
     }
+    /**
+     * Check if insurance is still active.
+     */
+    public function isInsuranceActive(): bool
+    {
+        if (!$this->has_insurance) {
+            return false;
+        }
+        if (!$this->insurance_expiry_date) {
+            return true;
+        }
+        return Carbon::now()->lte($this->insurance_expiry_date);
+    }
 
+    /**
+     * Get days remaining for insurance.
+     */
+    public function getInsuranceDaysRemainingAttribute(): ?int
+    {
+        if (!$this->has_insurance || !$this->insurance_expiry_date) {
+            return null;
+        }
+        $days = Carbon::now()->diffInDays($this->insurance_expiry_date, false);
+        return $days > 0 ? (int) $days : 0;
+    }
+
+    /**
+     * Alias for getInsuranceDaysRemainingAttribute (for consistency)
+     */
+    public function getInsuranceDaysRemaining(): ?int
+    {
+        return $this->insurance_days_remaining;
+    }
+
+    /**
+     * Check if insurance is expiring soon (within threshold days).
+     */
+    public function getInsuranceIsExpiringSoonAttribute(): bool
+    {
+        $days = $this->insurance_days_remaining;
+        // Get threshold from company settings or use default 30
+        $threshold = 30;
+        if ($this->bill && $this->bill->company) {
+            $threshold = $this->bill->company->settings['insurance_expiry_threshold_days'] ?? 30;
+        }
+        return $days !== null && $days <= $threshold && $days > 0;
+    }
+
+    /**
+     * Check if insurance is expiring soon (static method for controller use)
+     */
+    public function isInsuranceExpiringSoon($threshold = 30): bool
+    {
+        if (!$this->isInsuranceActive()) {
+            return false;
+        }
+        return $this->getInsuranceDaysRemaining() <= $threshold;
+    }
+
+    /**
+     * Get insurance status text.
+     */
+    public function getInsuranceStatusAttribute(): string
+    {
+        if (!$this->has_insurance) {
+            return 'No Insurance';
+        }
+
+        if (!$this->isInsuranceActive()) {
+            return 'Expired';
+        }
+
+        if ($this->insurance_is_expiring_soon) {
+            return 'Expiring Soon';
+        }
+
+        return 'Active';
+    }
+
+    /**
+     * Get insurance status label (alias for status)
+     */
+    public function getInsuranceStatusLabelAttribute(): string
+    {
+        return $this->insurance_status;
+    }
+
+    /**
+     * Get insurance status color.
+     */
+    public function getInsuranceStatusColorAttribute(): string
+    {
+        if (!$this->has_insurance) {
+            return 'gray';
+        }
+
+        if (!$this->isInsuranceActive()) {
+            return 'red';
+        }
+
+        if ($this->insurance_is_expiring_soon) {
+            return 'orange';
+        }
+
+        return 'green';
+    }
+
+    /**
+     * Get insurance status with badge HTML
+     */
+    public function getInsuranceStatusBadgeAttribute(): string
+    {
+        $status = $this->insurance_status;
+        $color = $this->insurance_status_color;
+        
+        $colorMap = [
+            'gray' => 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
+            'green' => 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400',
+            'orange' => 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400',
+            'red' => 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400',
+        ];
+
+        $class = $colorMap[$color] ?? $colorMap['gray'];
+        
+        return sprintf(
+            '<span class="px-2 py-1 rounded-full text-xs font-medium %s">%s</span>',
+            $class,
+            $status
+        );
+    }
+
+    /**
+     * Get insurance details array (useful for API responses)
+     */
+    public function getInsuranceDetailsAttribute(): array
+    {
+        return [
+            'has_insurance' => (bool) $this->has_insurance,
+            'company_name' => $this->insurance_company_name,
+            'policy_number' => $this->policy_number,
+            'type' => $this->insurance_type,
+            'amount' => $this->insurance_amount,
+            'premium' => $this->premium_amount,
+            'start_date' => $this->insurance_start_date?->toDateString(),
+            'expiry_date' => $this->insurance_expiry_date?->toDateString(),
+            'renewal_status' => $this->insurance_renewal_status,
+            'terms' => $this->insurance_terms,
+            'status' => $this->insurance_status,
+            'status_color' => $this->insurance_status_color,
+            'days_remaining' => $this->insurance_days_remaining,
+            'is_expiring_soon' => $this->insurance_is_expiring_soon,
+            'is_active' => $this->isInsuranceActive(),
+        ];
+    }
+
+    /**
+     * Get the insurance type label
+     */
+    public function getInsuranceTypeLabelAttribute(): string
+    {
+        $types = [
+            'comprehensive' => 'Comprehensive',
+            'third_party' => 'Third Party',
+            'collision' => 'Collision',
+            'liability' => 'Liability',
+        ];
+        return $types[$this->insurance_type] ?? ucfirst($this->insurance_type ?? 'N/A');
+    }
+
+    /**
+     * Get the insurance renewal status label
+     */
+    public function getInsuranceRenewalStatusLabelAttribute(): string
+    {
+        $statuses = [
+            'not_due' => 'Not Due',
+            'due' => 'Due for Renewal',
+            'renewed' => 'Renewed',
+        ];
+        return $statuses[$this->insurance_renewal_status] ?? ucfirst($this->insurance_renewal_status ?? 'N/A');
+    }
     /**
      * Check if warranty is still active (legacy - for backward compatibility)
      */
     public function isWarrantyActive(): bool
     {
-        return $this->has_warranty && $this->warranty_end_date && now()->lte($this->warranty_end_date);
+        return $this->has_warranty && $this->warranty_end_date && Carbon::now()->lte($this->warranty_end_date);
     }
 
     /**
@@ -268,83 +454,50 @@ class BillItem extends Model
     }
 
     /**
-     * Check if insurance is still active.
+     * Get all warranty info (combined)
      */
-    public function isInsuranceActive(): bool
+    public function getWarrantyInfoAttribute(): array
     {
-        if (!$this->has_insurance) {
-            return false;
-        }
-        if (!$this->insurance_expiry_date) {
-            return true;
-        }
-        return now()->lte($this->insurance_expiry_date);
+        return [
+            'has_warranty' => (bool) $this->has_warranty,
+            'is_active' => $this->isWarrantyActive(),
+            'duration' => $this->warranty_duration,
+            'type' => $this->warranty_type,
+            'start_date' => $this->warranty_start_date?->toDateString(),
+            'end_date' => $this->warranty_end_date?->toDateString(),
+            'terms' => $this->warranty_terms,
+            'serial_number' => $this->serial_number,
+            'components' => $this->component_warranties,
+        ];
     }
 
     /**
-     * Get days remaining for insurance.
+     * Check if item has any warranty (component or legacy)
      */
-    public function getInsuranceDaysRemainingAttribute(): ?int
+    public function hasAnyWarranty(): bool
     {
-        if (!$this->has_insurance || !$this->insurance_expiry_date) {
-            return null;
-        }
-        $days = now()->diffInDays($this->insurance_expiry_date, false);
-        return $days > 0 ? $days : 0;
+        return $this->has_warranty || 
+               $this->has_battery_warranty || 
+               $this->has_motor_warranty || 
+               $this->has_controller_warranty || 
+               $this->has_converter_warranty;
     }
 
     /**
-     * Check if insurance is expiring soon (within 30 days).
+     * Get active warranty components
      */
-    public function getInsuranceIsExpiringSoonAttribute(): bool
+    public function getActiveWarrantyComponentsAttribute(): array
     {
-        $days = $this->insurance_days_remaining;
-        $threshold = $this->bill?->company?->settings['insurance_expiry_threshold_days'] ?? 30;
-        return $days !== null && $days <= $threshold && $days > 0;
-    }
-
-    /**
-     * Get insurance status text.
-     */
-    public function getInsuranceStatusAttribute(): string
-    {
-        if (!$this->has_insurance) {
-            return 'No Insurance';
+        $active = [];
+        $components = ['battery', 'motor', 'controller', 'converter'];
+        
+        foreach ($components as $component) {
+            $status = $this->getComponentWarrantyStatus($component);
+            if ($status && $status['status'] !== 'expired') {
+                $active[] = $component;
+            }
         }
-
-        if (!$this->isInsuranceActive()) {
-            return 'Expired';
-        }
-
-        if ($this->insurance_is_expiring_soon) {
-            return 'Expiring Soon';
-        }
-
-        return 'Active';
-    }
-
-    /**
-     * Get insurance status color.
-     */
-    public function getInsuranceStatusColorAttribute(): string
-    {
-        if (!$this->has_insurance) {
-            return 'secondary';
-        }
-
-        if (!$this->isInsuranceActive()) {
-            return 'danger';
-        }
-
-        if ($this->insurance_is_expiring_soon) {
-            return 'warning';
-        }
-
-        return 'success';
-    }
-
-    public function insuranceClaims()
-    {
-        return $this->hasMany(InsuranceClaim::class, 'bill_item_id');
+        
+        return $active;
     }
 }

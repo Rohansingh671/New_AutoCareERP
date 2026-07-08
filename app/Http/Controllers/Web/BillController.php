@@ -946,7 +946,7 @@ class BillController extends Controller
             'ids' => 'required|array|min:1',
             'ids.*' => [
                 'integer',
-                Rule::exists('bills', 'id')->where(fn ($query) => $query->where('company_id', $companyId)),
+                Rule::exists('bills', 'id')->where(fn($query) => $query->where('company_id', $companyId)),
             ],
         ]);
 
@@ -970,7 +970,7 @@ class BillController extends Controller
 
         $styles = $this->extractBillPdfStyles($renderedBills->first());
         $billPages = $renderedBills
-            ->map(fn (string $html) => $this->extractBillPdfBody($html))
+            ->map(fn(string $html) => $this->extractBillPdfBody($html))
             ->all();
 
         $pdf = Pdf::loadView('pdf.bills-combined', compact('styles', 'billPages'));
@@ -1027,7 +1027,7 @@ class BillController extends Controller
                         $bill->update([
                             'paid_amount' => $bill->total_amount,
                             'payment_status' => 'paid',
-                            'remaining_due_amount' => 0, 
+                            'remaining_due_amount' => 0,
                         ]);
 
                         (new AccountingService)->createPaymentReceivedJournal($bill, $remaining, $validated['payment_method'] ?? 'cash');
@@ -1569,6 +1569,22 @@ class BillController extends Controller
                 'insurance_terms' => $item->insurance_terms,
             ];
         })->toArray();
+    }
+
+    /**
+     * Show insurance details for a bill
+     */
+    public function insuranceDetails(Bill $bill)
+    {
+        $this->authorizeAccess($bill);
+        $bill->load('items.product');
+
+        // Get items with insurance
+        $insuredItems = $bill->items->filter(function ($item) {
+            return $item->has_insurance === true;
+        });
+
+        return view('bills.insurance-details', compact('bill', 'insuredItems'));
     }
 
     protected function generateBillNumber(): string

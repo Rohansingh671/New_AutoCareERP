@@ -53,12 +53,12 @@
                 root_category_name: p.root_category_name || (rootCategoryId && byId[rootCategoryId] ? byId[rootCategoryId].name : ''),
                 category_path: Array.isArray(p.category_path) ? p.category_path.map(String) : [],
                 category_path_label: p.category_path_label || p.category_name || '',
-                description: p.description || '', // ADDED: description field
-                selling_price: parseFloat(p.selling_price) || 0, // ADDED: ensure price is float
-                stock_quantity: parseFloat(p.stock_quantity) || 0, // ADDED: ensure stock is float
-                vat_type: p.vat_type || '', // ADDED: vat type
-                hs_code: p.hs_code || '', // ADDED: hs code
-                chassis_number: p.chassis_number || '', // ADDED: chassis number
+                description: p.description || '',
+                selling_price: parseFloat(p.selling_price) || 0,
+                stock_quantity: parseFloat(p.stock_quantity) || 0,
+                vat_type: p.vat_type || '',
+                hs_code: p.hs_code || '',
+                chassis_number: p.chassis_number || '',
             };
         });
 
@@ -118,6 +118,25 @@
                 return qty % 1 === 0 ? String(qty) : qty.toFixed(2);
             },
 
+            /**
+             * Determine if a product can be selected
+             * - If product has chassis number AND stock = 0 → NOT SELECTABLE
+             * - If product does NOT have chassis number → SELECTABLE (even if stock = 0)
+             * - If product has chassis number AND stock > 0 → SELECTABLE
+             */
+            pkCanSelectProduct(product) {
+                if (!product) return false;
+                
+                // If product has a chassis number
+                if (product.chassis_number) {
+                    // Can select only if stock is greater than 0
+                    return product.stock_quantity > 0;
+                }
+                
+                // Product does NOT have a chassis number - always selectable
+                return true;
+            },
+
             pkProductOptionLabel(product) {
                 // Build product name with chassis number if available
                 let productDisplay = product.name;
@@ -156,12 +175,11 @@
                 if (!item.product_id) {
                     item.category_id = '';
                     item.category_name = '';
-                    item.description = ''; // ADDED: clear description
+                    item.description = '';
                 }
             },
 
             onProductPick(item, index, selectedProduct) {
-                // UPDATED: Accept product parameter
                 const product = selectedProduct || (item.product_id ? productLookup[String(item.product_id)] : null);
 
                 if (!product) {
@@ -174,7 +192,7 @@
                 item.product_query = product.name;
                 item.unit_price = product.selling_price || 0;
                 item.hs_code = product.hs_code || '';
-                item.description = product.description || ''; // ADDED: set description
+                item.description = product.description || '';
                 item.vat_type = product.vat_type || '';
                 item.stock_quantity = product.stock_quantity || 0;
                 item.tax_rate = product.tax_rate || 13;
@@ -225,7 +243,7 @@
                 item.category_id = '';
                 item.category_name = '';
                 item.hs_code = '';
-                item.description = ''; // ADDED: clear description
+                item.description = '';
                 item.unit_price = 0;
                 item.vat_type = '';
                 item.stock_quantity = 0;
@@ -244,7 +262,7 @@
                     item.category_id = product.category_id || '';
                     item.category_name = product.category_name || '';
                     item.hs_code = product.hs_code || '';
-                    item.description = product.description || ''; // ADDED: set description
+                    item.description = product.description || '';
                     item.category_query = (item.root_category_id && byId[item.root_category_id]) ? byId[item.root_category_id].name : '';
                     return;
                 }
@@ -260,7 +278,7 @@
                 item.category_id = catId ? String(catId) : '';
                 item.category_name = byId[item.category_id] ? byId[item.category_id].name : (item.category_name || '');
                 item.hs_code = (productLookup[String(item.product_id)] || {}).hs_code || '';
-                item.description = (productLookup[String(item.product_id)] || {}).description || ''; // ADDED: set description
+                item.description = (productLookup[String(item.product_id)] || {}).description || '';
                 item.category_query = (item.root_category_id && byId[item.root_category_id]) ? byId[item.root_category_id].name : '';
             },
 
@@ -270,7 +288,7 @@
                 if (typeof item.product_query === 'undefined') item.product_query = '';
                 if (typeof item.root_category_id === 'undefined') item.root_category_id = '';
                 if (typeof item.hs_code === 'undefined') item.hs_code = '';
-                if (typeof item.description === 'undefined') item.description = ''; // ADDED: initialize description
+                if (typeof item.description === 'undefined') item.description = '';
 
                 // Ensure numeric fields are properly typed
                 if (typeof item.quantity === 'undefined') item.quantity = 1;
@@ -287,7 +305,7 @@
                     item.category_id = product.category_id || '';
                     item.category_name = product.category_name || '';
                     item.hs_code = product.hs_code || '';
-                    item.description = product.description || ''; // ADDED: set description
+                    item.description = product.description || '';
                     item.unit_price = item.unit_price || product.selling_price || 0;
                     item.stock_quantity = product.stock_quantity || 0;
                     item.vat_type = product.vat_type || '';

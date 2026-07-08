@@ -82,7 +82,15 @@
                             @endif
                         </td>
                         <td class="px-6 py-4">
-                            <p class="text-gray-800 dark:text-white">{{ $policy->policy_number ?? '-' }}</p>
+                            @if($policy->bill_id)
+                            <a href="{{ route('bills.insurance.details', $policy->bill_id) }}"
+                                class="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline transition-colors font-mono"
+                                title="View Insurance Details for this policy">
+                                {{ $policy->policy_number ?? '-' }}
+                            </a>
+                            @else
+                            <p class="text-gray-800 dark:text-white font-mono">{{ $policy->policy_number ?? '-' }}</p>
+                            @endif
                         </td>
                         <td class="px-6 py-4 text-gray-800 dark:text-white">{{ $policy->insurance_company_name ?? '-' }}</td>
                         <td class="px-6 py-4">
