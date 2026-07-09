@@ -275,16 +275,23 @@ class Emi extends Model
      */
     public function refreshTotals(): void
     {
-        $paidPayments = $this->payments()->where('status', 'paid')->get();
-        $totalPaid = $paidPayments->sum('paid_amount');
-        $paidCount = $paidPayments->count();
+        $payments = $this->payments()->get();
+        $totalPaid = round((float) $payments->sum('paid_amount'), 2);
+        $totalCharges = round(
+            (float) $payments->sum('penalty_amount')
+            + (float) $payments->sum('overdue_interest_amount'),
+            2
+        );
+        $totalRemaining = round(max(0, (float) $this->total_amount + $totalCharges - $totalPaid), 2);
+        $paidCount = $payments->where('status', 'paid')->count();
+        $isCompleted = $totalRemaining <= 0;
 
         $this->update([
-            'total_paid' => round($totalPaid, 2),
-            'total_remaining' => round($this->total_amount - $totalPaid, 2),
-            'paid_installments' => $paidCount,
-            'remaining_installments' => $this->tenure_months - $paidCount,
-            'status' => $paidCount >= $this->tenure_months ? 'completed' : $this->status,
+            'total_paid' => $totalPaid,
+            'total_remaining' => $totalRemaining,
+            'paid_installments' => $isCompleted ? $this->tenure_months : $paidCount,
+            'remaining_installments' => $isCompleted ? 0 : max(0, $this->tenure_months - $paidCount),
+            'status' => $isCompleted ? 'completed' : $this->status,
         ]);
     }
 

@@ -14,12 +14,12 @@
             @endif
             <div>
                 <h1 class="text-2xl font-bold text-gray-800 dark:text-white">{{ __('messages.ird_purchase_register') }}</h1>
-                <p class="text-gray-500 dark:text-gray-400">{{ display_date($fromDate) }} - {{ display_date($toDate) }} | {{ $version }}</p>
+                <p class="text-gray-500 dark:text-gray-400">{{ display_date($fromDate) }} - {{ display_date($toDate) }}</p>
             </div>
         </div>
         <div class="flex items-center space-x-3">
             <button onclick="window.print()" class="px-4 py-2 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
-                <i class="fas fa-print mr-2"></i> Print
+                <i class="fas fa-print mr-2"></i> Print 
             </button>
             @if(auth()->user()->hasAnyPermission(['ird-reports.export', 'reports.view', 'reports.export']))
                 <a href="{{ route('reports.purchase-register.excel', ['from_date' => request('from_date'), 'to_date' => request('to_date')]) }}"

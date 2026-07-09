@@ -338,6 +338,12 @@
                                 'title' => 'Bills due today',
                                 'description' => 'Show alerts for unpaid or partially paid bills due today.',
                             ],
+                            'notify_emi_due' => [
+                                'key' => 'emi_due',
+                                'icon' => 'fa-calendar-check',
+                                'title' => 'EMI installment due dates',
+                                'description' => 'Show alerts for overdue and upcoming EMI installments.',
+                            ],
                             'notify_chat_messages' => [
                                 'key' => 'chat_messages',
                                 'icon' => 'fa-comments',
@@ -376,6 +382,20 @@
                             </div>
                         </label>
                         @endforeach
+                    </div>
+
+                    <div class="max-w-sm">
+                        <label for="emi_reminder_days" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                            EMI reminder window
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="emi_reminder_days" name="emi_reminder_days"
+                                   value="{{ old('emi_reminder_days', $notificationSettings['emi_reminder_days'] ?? 3) }}"
+                                   min="0" max="30" required
+                                   class="w-24 px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                            <span class="text-sm text-gray-500 dark:text-gray-400">days before the due date</span>
+                        </div>
+                        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Use 0 to alert only on the due date and after.</p>
                     </div>
 
                     <div class="flex justify-end">

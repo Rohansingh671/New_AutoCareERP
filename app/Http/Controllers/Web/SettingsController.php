@@ -151,6 +151,8 @@ class SettingsController extends Controller
             'notify_low_stock' => 'nullable|boolean',
             'notify_overdue_bills' => 'nullable|boolean',
             'notify_due_today' => 'nullable|boolean',
+            'notify_emi_due' => 'nullable|boolean',
+            'emi_reminder_days' => 'required|integer|min:0|max:30',
             'notify_chat_messages' => 'nullable|boolean',
         ]);
 
@@ -163,6 +165,8 @@ class SettingsController extends Controller
             'low_stock' => $request->boolean('notify_low_stock'),
             'overdue_bills' => $request->boolean('notify_overdue_bills'),
             'due_today' => $request->boolean('notify_due_today'),
+            'emi_due' => $request->boolean('notify_emi_due'),
+            'emi_reminder_days' => $request->integer('emi_reminder_days'),
             'chat_messages' => $request->boolean('notify_chat_messages'),
         ];
 

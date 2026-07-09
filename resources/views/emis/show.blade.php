@@ -175,7 +175,7 @@
                             <tr class="text-left text-sm text-gray-500 dark:text-gray-400">
                                 <th class="px-4 py-3 font-medium">#</th>
                                 <th class="px-4 py-3 font-medium">Due Date</th>
-                                <th class="px-4 py-3 font-medium text-right">EMI</th>
+                                <th class="px-4 py-3 font-medium text-right">Amount Due</th>
                                 <th class="px-4 py-3 font-medium text-right">Paid</th>
                                 <th class="px-4 py-3 font-medium text-center">Status</th>
                                 <th class="px-4 py-3 font-medium">Action</th>
@@ -186,7 +186,23 @@
                             <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                 <td class="px-4 py-3 text-gray-800 dark:text-white">{{ $payment->installment_number }}</td>
                                 <td class="px-4 py-3 text-gray-600 dark:text-gray-400">{{ display_date($payment->due_date) }}</td>
-                                <td class="px-4 py-3 text-right text-gray-800 dark:text-white">Rs. {{ number_format($payment->emi_amount, 2) }}</td>
+                                <td class="px-4 py-3 text-right text-gray-800 dark:text-white">
+                                    <span class="font-medium">Rs. {{ number_format($payment->amount_due, 2) }}</span>
+                                    @if($payment->arrears_amount > 0 || $payment->arrears_penalty_amount > 0 || $payment->overdue_interest_amount > 0 || $payment->penalty_amount > 0)
+                                    <span class="block text-xs text-gray-500 dark:text-gray-400">
+                                        EMI {{ number_format($payment->emi_amount, 2) }}
+                                        @if($payment->arrears_amount > 0)
+                                            + dues {{ number_format($payment->arrears_amount, 2) }}
+                                        @endif
+                                        @if($payment->overdue_interest_amount > 0)
+                                            + interest {{ number_format($payment->overdue_interest_amount, 2) }}
+                                        @endif
+                                        @if($payment->arrears_penalty_amount + $payment->penalty_amount > 0)
+                                            + fine {{ number_format($payment->arrears_penalty_amount + $payment->penalty_amount, 2) }}
+                                        @endif
+                                    </span>
+                                    @endif
+                                </td>
                                 <td class="px-4 py-3 text-right">
                                     @if($payment->status === 'paid' || $payment->status === 'partially_paid')
                                     <span class="text-green-600 font-medium">Rs. {{ number_format($payment->paid_amount, 2) }}</span>
@@ -233,12 +249,22 @@
                                         @csrf
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Amount</label>
-                                            <input type="number" name="paid_amount" value="{{ $payment->emi_amount }}" step="0.01" min="0.01" required
+                                            <input type="number" name="paid_amount" value="{{ $payment->balance_due }}" step="0.01" min="0.01" required
                                                    class="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent">
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Date</label>
                                             <x-date-input name="paid_date" :value="date('Y-m-d')" required />
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">New Fine / Penalty</label>
+                                            <input type="number" name="penalty_amount" value="{{ $payment->penalty_amount }}" step="0.01" min="0"
+                                                   class="w-full px-3 py-2 text-sm border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                                            @if($payment->arrears_penalty_amount > 0)
+                                                <span class="mt-1 block text-xs text-amber-600 dark:text-amber-400">
+                                                    Rs. {{ number_format($payment->arrears_penalty_amount, 2) }} carried fine already included
+                                                </span>
+                                            @endif
                                         </div>
                                         <div>
                                             <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Method</label>
@@ -250,7 +276,7 @@
                                                 <option value="online">Online</option>
                                             </select>
                                         </div>
-                                        <div class="flex items-end">
+                                        <div class="flex items-end md:col-span-2">
                                             <button type="submit" class="w-full px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition-colors">
                                                 <i class="fas fa-check mr-1"></i> Record Payment
                                             </button>

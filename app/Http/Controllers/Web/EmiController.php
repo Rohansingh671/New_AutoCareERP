@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Emi;
 use App\Models\EmiPayment;
+use App\Services\EmiPaymentService;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -203,7 +204,12 @@ class EmiController extends Controller
             ->with('success', 'EMI deleted successfully.');
     }
 
-    public function recordPayment(Request $request, Emi $emi, EmiPayment $payment)
+    public function recordPayment(
+        Request $request,
+        Emi $emi,
+        EmiPayment $payment,
+        EmiPaymentService $paymentService
+    )
     {
         $this->authorizeAccess($emi);
 
@@ -220,31 +226,20 @@ class EmiController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $status = $validated['paid_amount'] >= $payment->emi_amount ? 'paid' : 'partially_paid';
-
-        $payment->update([
-            'paid_amount' => $validated['paid_amount'],
-            'paid_date' => $validated['paid_date'],
-            'payment_method' => $validated['payment_method'] ?? null,
-            'transaction_reference' => $validated['transaction_reference'] ?? null,
-            'penalty_amount' => $validated['penalty_amount'] ?? 0,
-            'status' => $status,
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        $emi->refreshTotals();
+        $paymentService->record($emi, $payment, $validated);
 
         // Sync EMI payments to linked bill
+        $emi->refresh();
         $this->syncEmiBillPayment($emi);
 
         return redirect()->route('emis.show', $emi)
-            ->with('success', 'Payment recorded successfully.');
+            ->with('success', 'Payment recorded. Any unpaid dues were carried to the next EMI.');
     }
 
     /**
      * Settle all remaining EMI installments at once.
      */
-    public function settle(Request $request, Emi $emi)
+    public function settle(Request $request, Emi $emi, EmiPaymentService $paymentService)
     {
         $this->authorizeAccess($emi);
 
@@ -258,21 +253,28 @@ class EmiController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        // Mark all pending/overdue installments as paid
-        $pendingPayments = $emi->payments()->whereIn('status', ['pending', 'overdue', 'partially_paid'])->get();
-        
+        $pendingPayments = $emi->payments()
+            ->whereIn('status', ['pending', 'overdue', 'partially_paid'])
+            ->orderBy('installment_number')
+            ->get();
+
         foreach ($pendingPayments as $payment) {
-            $payment->update([
-                'paid_amount' => $payment->emi_amount,
+            $payment->refresh();
+
+            if ($payment->status === 'paid') {
+                continue;
+            }
+
+            $paymentService->record($emi, $payment, [
+                'paid_amount' => $payment->balance_due,
                 'paid_date' => $validated['paid_date'],
                 'payment_method' => $validated['payment_method'] ?? 'cash',
-                'status' => 'paid',
+                'penalty_amount' => $payment->penalty_amount,
                 'notes' => $validated['notes'] ?? 'Settled - full EMI payoff',
             ]);
         }
 
-        $emi->refreshTotals();
-        $emi->update(['status' => 'completed']);
+        $emi->refresh();
 
         // Sync to linked bill
         $this->syncEmiBillPayment($emi);

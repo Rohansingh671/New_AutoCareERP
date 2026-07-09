@@ -148,6 +148,75 @@ class EmiTest extends AutocareTestCase
         $response->assertStatus(200);
     }
 
+    public function test_partial_payment_carries_dues_interest_and_fine_to_next_emi(): void
+    {
+        $create = $this->apiPost('/emis', $this->validData([
+            'principal_amount' => 29411.76,
+            'interest_rate' => 12,
+            'interest_type' => 'flat',
+            'tenure_months' => 2,
+            'start_date' => '2026-01-01',
+        ]));
+
+        $create->assertStatus(201);
+        $emiId = $create->json('data.id');
+        $firstPaymentId = $create->json('data.payments.0.id');
+
+        $response = $this->apiPost("/emis/{$emiId}/payments/{$firstPaymentId}", [
+            'paid_amount' => 10000,
+            'paid_date' => '2026-01-01',
+            'payment_method' => 'bank_transfer',
+            'penalty_amount' => 100,
+        ]);
+
+        $response->assertStatus(200);
+
+        $firstPayment = $response->json('data.payments.0');
+        $nextPayment = $response->json('data.payments.1');
+
+        $this->assertSame('partially_paid', $firstPayment['status']);
+        $this->assertEquals(5000, $firstPayment['carried_forward_amount']);
+        $this->assertEquals(100, $firstPayment['carried_forward_penalty']);
+        $this->assertEquals(50.96, $firstPayment['carried_forward_interest']);
+        $this->assertEquals(5000, $nextPayment['arrears_amount']);
+        $this->assertEquals(100, $nextPayment['arrears_penalty_amount']);
+        $this->assertEquals(50.96, $nextPayment['overdue_interest_amount']);
+        $this->assertEquals(20150.96, $nextPayment['amount_due']);
+        $this->assertEquals(10000, $response->json('data.total_paid'));
+        $this->assertEquals(20150.96, $response->json('data.total_remaining'));
+    }
+
+    public function test_full_next_payment_clears_carried_arrears(): void
+    {
+        $create = $this->apiPost('/emis', $this->validData([
+            'principal_amount' => 30000,
+            'interest_rate' => 0,
+            'interest_type' => 'flat',
+            'tenure_months' => 2,
+            'start_date' => '2026-01-01',
+        ]));
+
+        $emiId = $create->json('data.id');
+        $firstPaymentId = $create->json('data.payments.0.id');
+        $secondPaymentId = $create->json('data.payments.1.id');
+
+        $this->apiPost("/emis/{$emiId}/payments/{$firstPaymentId}", [
+            'paid_amount' => 10000,
+            'paid_date' => '2026-01-01',
+        ])->assertStatus(200);
+
+        $response = $this->apiPost("/emis/{$emiId}/payments/{$secondPaymentId}", [
+            'paid_amount' => 20000,
+            'paid_date' => '2026-02-01',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.status', 'completed');
+        $response->assertJsonPath('data.total_remaining', '0.00');
+        $response->assertJsonPath('data.payments.0.status', 'paid');
+        $response->assertJsonPath('data.payments.1.status', 'paid');
+    }
+
     public function test_bs_company_generates_schedule_by_bs_months(): void
     {
         $this->company->update(['settings' => ['date_system' => 'bs']]);

@@ -211,7 +211,7 @@ class ReportController extends Controller
     $companyId = Auth::user()->company_id;
     [$startDate, $endDate] = $this->getDateRange($request);
 
-    // ✅ 1. Get Bills (Product Sales)
+    //1. Get Bills (Product Sales)
     $bills = Bill::where('company_id', $companyId)
         ->whereBetween('bill_date', [$startDate, $endDate])
         ->where('status', '!=', 'cancelled')
@@ -223,7 +223,7 @@ class ReportController extends Controller
             return $bill;
         });
 
-    // ✅ 2. Get Jobs (Service Sales with Products)
+    //2. Get Jobs (Service Sales with Products)
     $jobs = Job::where('company_id', $companyId)
         ->whereBetween('bill_date', [$startDate, $endDate])
         ->where('status', '!=', 'cancelled')
@@ -238,13 +238,13 @@ class ReportController extends Controller
     // Combine and sort by date
     $allSales = $bills->concat($jobs)->sortByDesc('bill_date');
 
-    // ✅ 3. Calculate Product Sales from Bills only (standalone product sales)
+    //3. Calculate Product Sales from Bills only (standalone product sales)
     $standaloneProductSales = Bill::where('company_id', $companyId)
         ->whereBetween('bill_date', [$startDate, $endDate])
         ->where('status', '!=', 'cancelled')
         ->sum('total_amount');
 
-    // ✅ 4. Calculate Product Sales from Job items (products sold in jobs)
+    //4. Calculate Product Sales from Job items (products sold in jobs)
     $jobProductSales = DB::table('job_items')
         ->join('jobs', 'job_items.job_id', '=', 'jobs.id')
         ->where('jobs.company_id', $companyId)
@@ -252,10 +252,10 @@ class ReportController extends Controller
         ->where('jobs.status', '!=', 'cancelled')
         ->sum('job_items.total');
 
-    // ✅ 5. Total Product Sales = Bills + Products from Jobs
+    //5. Total Product Sales = Bills + Products from Jobs
     $totalProductSales = $standaloneProductSales + $jobProductSales;
 
-    // ✅ 6. Service Sales = Custom items from Jobs only
+    //6. Service Sales = Custom items from Jobs only
     $serviceSales = DB::table('custom_job_items')
         ->join('jobs', 'custom_job_items.job_id', '=', 'jobs.id')
         ->where('jobs.company_id', $companyId)
@@ -263,7 +263,7 @@ class ReportController extends Controller
         ->where('jobs.status', '!=', 'cancelled')
         ->sum('custom_job_items.total');
 
-    // ✅ 7. Total Sales = Standalone Bills + All Job items (both product and custom)
+    //7. Total Sales = Standalone Bills + All Job items (both product and custom)
     $totalSales = $standaloneProductSales + ($jobProductSales + $serviceSales);
 
     // Calculate Tax
@@ -589,7 +589,7 @@ class ReportController extends Controller
             ->orderBy('bill_number')
             ->get()
             ->map(function ($bill) {
-                $bill->register_type = 'Product';
+                $bill->register_type = 'Sales Invoice';
                 $bill->reference_number = $bill->bill_number;
                 $bill->party_name = $bill->customer_name;
                 $bill->party_pan = $bill->customer_pan ?? '';
@@ -609,7 +609,7 @@ class ReportController extends Controller
             ->orderBy('bill_number')
             ->get()
             ->map(function ($job) {
-                $job->register_type = 'Service';
+                $job->register_type = 'Job Invoice';
                 $job->reference_number = $job->bill_number;
                 $job->party_name = $job->customer_name;
                 $job->party_pan = $job->customer_vat ?? '';
@@ -644,7 +644,7 @@ class ReportController extends Controller
             ->get()
             ->map(function ($bill) {
                 return [
-                    'type' => 'Product',
+                    'type' => 'Sales Invoice',
                     'date' => $bill->bill_date,
                     'reference' => $bill->bill_number,
                     'party' => $bill->customer_name,
@@ -665,7 +665,7 @@ class ReportController extends Controller
             ->get()
             ->map(function ($job) {
                 return [
-                    'type' => 'Service',
+                    'type' => 'Job Invoice',
                     'date' => $job->bill_date,
                     'reference' => $job->bill_number,
                     'party' => $job->customer_name,
@@ -1318,7 +1318,7 @@ class ReportController extends Controller
         $companyId = auth()->user()->company_id;
         [$startDate, $endDate] = $this->getDateRange($request);
 
-        // ✅ Get customers with Bills (Product Sales)
+        //Get customers with Bills (Product Sales)
         $billCustomers = Bill::where('company_id', $companyId)
             ->whereBetween('bill_date', [$startDate, $endDate])
             ->where('status', '!=', 'cancelled')
@@ -1336,7 +1336,7 @@ class ReportController extends Controller
             ->groupBy('customer_name', 'customer_phone', 'customer_email')
             ->get();
 
-        // ✅ Get customers with Jobs (Service Sales)
+        //Get customers with Jobs (Service Sales)
         $jobCustomers = Job::where('company_id', $companyId)
             ->whereBetween('bill_date', [$startDate, $endDate])
             ->where('status', '!=', 'cancelled')
@@ -1354,7 +1354,7 @@ class ReportController extends Controller
             ->groupBy('customer_name')
             ->get();
 
-        // ✅ Merge both datasets
+        //Merge both datasets
         $mergedCustomers = $billCustomers->concat($jobCustomers)
             ->groupBy('customer_name')
             ->map(function ($group) {
@@ -1379,7 +1379,7 @@ class ReportController extends Controller
             })
             ->values();
 
-        // ✅ Paginate the merged collection
+        //Paginate the merged collection
         $perPage = 20;
         $currentPage = request()->input('page', 1);
         $paginatedCustomers = new \Illuminate\Pagination\LengthAwarePaginator(
@@ -1390,7 +1390,7 @@ class ReportController extends Controller
             ['path' => request()->url(), 'query' => request()->query()]
         );
 
-        // ✅ For the view - use $customers variable name
+        //For the view - use $customers variable name
         $customers = $paginatedCustomers;
 
         // Summary stats
@@ -1426,14 +1426,14 @@ class ReportController extends Controller
             'values' => $topCustomersData->pluck('total_spent')->toArray(),
         ];
 
-        // ✅ Outstanding customers with pending_bills count
+        //Outstanding customers with pending_bills count
         $outstandingCustomers = $mergedCustomers
             ->filter(fn($c) => $c->outstanding > 0)
             ->sortByDesc('outstanding')
             ->take(10)
             ->values()
             ->map(function ($customer) use ($companyId, $startDate, $endDate) {
-                // ✅ Count pending bills for this customer
+                //Count pending bills for this customer
                 $billPending = Bill::where('company_id', $companyId)
                     ->where('customer_name', $customer->name)
                     ->whereBetween('bill_date', [$startDate, $endDate])
@@ -3070,81 +3070,69 @@ class ReportController extends Controller
         $fromDate = $request->from_date ? Carbon::parse($request->from_date) : Carbon::now()->startOfMonth();
         $toDate = $request->to_date ? Carbon::parse($request->to_date) : Carbon::now()->endOfMonth();
 
-        $purchases = Purchase::where('company_id', $companyId)
-            ->whereBetween('purchase_date', [$fromDate, $toDate])
-            ->with('items')
-            ->orderBy('purchase_date')
-            ->orderBy('purchase_number')
-            ->get();
+        $report = app(IrdRegisterReportService::class)->purchaseRegister($companyId, $fromDate, $toDate);
+        $rows = $report['rows'];
+        $summary = $report['summary'];
+        $version = $report['version'];
 
-        return view('reports.purchase-register', compact('purchases', 'fromDate', 'toDate'));
+        return view('reports.purchase-register', compact('rows', 'summary', 'version', 'fromDate', 'toDate'));
     }
 
-    public function purchaseRegisterExcel(Request $request)
+     public function purchaseRegisterExcel(Request $request)
     {
         $companyId = Auth::user()->company_id;
         $company = Auth::user()->company;
         $fromDate = $request->from_date ? Carbon::parse($request->from_date) : Carbon::now()->startOfMonth();
         $toDate = $request->to_date ? Carbon::parse($request->to_date) : Carbon::now()->endOfMonth();
 
-        $purchases = Purchase::where('company_id', $companyId)
-            ->whereBetween('purchase_date', [$fromDate, $toDate])
-            ->with('items')
-            ->orderBy('purchase_date')
-            ->orderBy('purchase_number')
-            ->get();
+        $report = app(IrdRegisterReportService::class)->purchaseRegister($companyId, $fromDate, $toDate);
+        $rows = $report['rows'];
+        $summary = $report['summary'];
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Purchase Register');
 
         $sheet->setCellValue('A1', $company->name ?? 'Company');
-        $sheet->mergeCells('A1:J1');
-        $this->styleExcelHeader($sheet, 'A1:J1');
+        $sheet->mergeCells('A1:O1');
+        $this->styleExcelHeader($sheet, 'A1:O1');
 
-        $sheet->setCellValue('A2', 'IRD Purchase Register');
-        $sheet->mergeCells('A2:J2');
-        $sheet->getStyle('A2:J2')->applyFromArray([
+        $sheet->setCellValue('A2', __('messages.ird_purchase_register') . ' (' . $report['version'] . ')');
+        $sheet->mergeCells('A2:O2');
+        $sheet->getStyle('A2:O2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 12],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
         ]);
 
-        $sheet->setCellValue('A3', 'Period: ' . $fromDate->toDateString() . ' to ' . $toDate->toDateString());
-        $sheet->mergeCells('A3:J3');
+        $sheet->setCellValue('A3', __('messages.period') . ': ' . $fromDate->toDateString() . ' to ' . $toDate->toDateString());
+        $sheet->mergeCells('A3:O3');
         $sheet->getStyle('A3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-        $headers = ['S.N.', 'Date (AD)', 'Date (BS)', 'Purchase No.', 'Supplier Name', 'PAN No.', 'Taxable Amount', 'Tax Amount', 'Total Amount', 'Payment Status'];
+        $headers = IrdRegisterReportService::HEADERS;
         $col = 'A';
         foreach ($headers as $header) {
             $sheet->setCellValue($col . '5', $header);
             $col++;
         }
-        $this->styleExcelTableHeader($sheet, 'A5:J5');
+        $this->styleExcelTableHeader($sheet, 'A5:O5');
 
         $row = 6;
-        $sn = 1;
-        foreach ($purchases as $purchase) {
-            $sheet->setCellValue('A' . $row, $sn++);
-            $sheet->setCellValue('B' . $row, $purchase->purchase_date->toDateString());
-            $sheet->setCellValue('C' . $row, nepali_date($purchase->purchase_date));
-            $sheet->setCellValue('D' . $row, $purchase->purchase_number);
-            $sheet->setCellValue('E' . $row, $purchase->supplier_name);
-            $sheet->setCellValue('F' . $row, $purchase->supplier_pan ?? $purchase->supplier_gstin ?? '');
-            $sheet->setCellValue('G' . $row, $purchase->subtotal);
-            $sheet->setCellValue('H' . $row, $purchase->tax_amount);
-            $sheet->setCellValue('I' . $row, $purchase->total_amount);
-            $sheet->setCellValue('J' . $row, ucfirst($purchase->payment_status));
+        foreach ($rows as $registerRow) {
+            $sheet->fromArray($this->irdRegisterExcelRow($registerRow), null, 'A' . $row);
             $row++;
         }
 
         $sheet->setCellValue('A' . $row, 'TOTAL');
-        $sheet->setCellValue('G' . $row, $purchases->sum('subtotal'));
-        $sheet->setCellValue('H' . $row, $purchases->sum('tax_amount'));
-        $sheet->setCellValue('I' . $row, $purchases->sum('total_amount'));
-        $sheet->getStyle('A' . $row . ':J' . $row)->getFont()->setBold(true);
+        $sheet->setCellValue('H' . $row, $summary['taxable_amount']);
+        $sheet->setCellValue('I' . $row, $summary['exempt_zero_rated_amount']);
+        $sheet->setCellValue('J' . $row, $summary['vat_amount']);
+        $sheet->setCellValue('K' . $row, $summary['total_amount']);
+        $sheet->setCellValue('M' . $row, $summary['note_effect_total']);
+        $sheet->getStyle('A' . $row . ':O' . $row)->getFont()->setBold(true);
 
-        $this->autoSizeColumns($sheet, 'A', 'J');
-        $sheet->getStyle('G6:I' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
+        $this->autoSizeColumns($sheet, 'A', 'O');
+        $sheet->getStyle('H6:K' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle('M6:M' . $row)->getNumberFormat()->setFormatCode('#,##0.00');
 
         return $this->downloadExcel($spreadsheet, 'purchase-register-' . $fromDate->toDateString());
     }

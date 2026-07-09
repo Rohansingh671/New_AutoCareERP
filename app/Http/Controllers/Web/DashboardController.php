@@ -17,6 +17,7 @@ use App\Models\Purchase;
 use App\Models\Salary;
 use App\Models\BankAccount;
 use App\Models\Department;
+use App\Models\EmiPayment;
 use App\Models\Message;
 use App\Models\PaymentVoucher;
 use App\Models\DashboardConfig;
@@ -716,6 +717,8 @@ class DashboardController extends Controller
         $notifyLowStock = $notificationsEnabled && ($notificationSettings['low_stock'] ?? true);
         $notifyOverdueBills = $notificationsEnabled && ($notificationSettings['overdue_bills'] ?? true);
         $notifyDueToday = $notificationsEnabled && ($notificationSettings['due_today'] ?? true);
+        $notifyEmiDue = $notificationsEnabled && ($notificationSettings['emi_due'] ?? true);
+        $emiReminderDays = min(30, max(0, (int) ($notificationSettings['emi_reminder_days'] ?? 3)));
         $notifyChatMessages = $notificationsEnabled && ($notificationSettings['chat_messages'] ?? true);
 
         // 1. Out of stock products
@@ -807,7 +810,51 @@ class DashboardController extends Controller
             ];
         }
 
-        // 5. Unread chat messages (grouped by sender)
+         // 5. EMI installments that are overdue or approaching their due date
+        $emiPaymentsDue = $notifyEmiDue
+            ? EmiPayment::query()
+                ->whereHas('emi', fn($query) => $query
+                    ->where('company_id', $user->getCompanyId())
+                    ->whereNotIn('status', ['completed', 'cancelled']))
+                ->with('emi:id,company_id,emi_number,party_name,type,status')
+                ->whereIn('status', ['pending', 'overdue', 'partially_paid'])
+                ->whereDate('due_date', '<=', Carbon::today()->addDays($emiReminderDays))
+                ->orderBy('due_date')
+                ->take(5)
+                ->get()
+            : collect();
+
+        foreach ($emiPaymentsDue as $payment) {
+            $dueDate = Carbon::parse($payment->due_date)->startOfDay();
+            $daysUntilDue = (int) Carbon::today()->diffInDays($dueDate, false);
+
+            if ($daysUntilDue < 0) {
+                $timing = abs($daysUntilDue) . ' day' . (abs($daysUntilDue) === 1 ? '' : 's') . ' overdue';
+                $iconBg = 'bg-red-100 dark:bg-red-900/30';
+                $iconColor = 'text-red-500';
+            } elseif ($daysUntilDue === 0) {
+                $timing = 'due today';
+                $iconBg = 'bg-orange-100 dark:bg-orange-900/30';
+                $iconColor = 'text-orange-500';
+            } else {
+                $timing = 'due in ' . $daysUntilDue . ' day' . ($daysUntilDue === 1 ? '' : 's');
+                $iconBg = 'bg-blue-100 dark:bg-blue-900/30';
+                $iconColor = 'text-blue-500';
+            }
+
+            $notifications[] = [
+                'id' => ++$id,
+                'title' => 'EMI ' . $payment->emi->emi_number . ' installment #' . $payment->installment_number,
+                'message' => $payment->emi->party_name . ' — Rs. '
+                    . number_format($payment->balance_due, 2) . ' ' . $timing,
+                'icon' => 'fa-calendar-check',
+                'iconBg' => $iconBg,
+                'iconColor' => $iconColor,
+                'url' => route('emis.show', $payment->emi),
+            ];
+        }
+
+        // 6. Unread chat messages (grouped by sender)
         $chatNotifications = $notifyChatMessages
             ? Message::whereNull('read_at')
             ->where('sender_id', '!=', $user->id)
@@ -864,7 +911,8 @@ class DashboardController extends Controller
             return $aIsChat ? -1 : 1;
         });
 
-        $staticCount = count($outOfStock) + count($lowStock) + count($overdueBills) + count($dueToday);
+        $staticCount = count($outOfStock) + count($lowStock) + count($overdueBills)
+            + count($dueToday) + count($emiPaymentsDue);
         $chatCount = $chatNotifications->count();
         $totalCount = $staticCount + $chatCount;
 

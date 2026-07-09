@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Emi;
 use App\Models\EmiPayment;
+use App\Services\EmiPaymentService;
 use Illuminate\Http\Request;
 
 class EmiController extends Controller
@@ -229,7 +230,12 @@ class EmiController extends Controller
     /**
      * Record a payment for an EMI installment.
      */
-    public function recordPayment(Request $request, Emi $emi, EmiPayment $payment)
+    public function recordPayment(
+        Request $request,
+        Emi $emi,
+        EmiPayment $payment,
+        EmiPaymentService $paymentService
+    )
     {
         if ($emi->user_id !== $request->user()->id) {
             return $this->errorResponse('Unauthorized', 403);
@@ -237,10 +243,6 @@ class EmiController extends Controller
 
         if ($payment->emi_id !== $emi->id) {
             return $this->errorResponse('Payment does not belong to this EMI', 400);
-        }
-
-        if ($payment->status === 'paid') {
-            return $this->errorResponse('This installment is already paid', 400);
         }
 
         $validated = $request->validate([
@@ -252,26 +254,11 @@ class EmiController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        $paidAmount = $validated['paid_amount'];
-        $penaltyAmount = $validated['penalty_amount'] ?? 0;
-
-        $status = $paidAmount >= $payment->emi_amount ? 'paid' : 'partially_paid';
-
-        $payment->update([
-            'paid_amount' => $paidAmount,
-            'paid_date' => $validated['paid_date'],
-            'payment_method' => $validated['payment_method'] ?? null,
-            'transaction_reference' => $validated['transaction_reference'] ?? null,
-            'penalty_amount' => $penaltyAmount,
-            'status' => $status,
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        // Refresh EMI totals
-        $emi->refreshTotals();
+        $paymentService->record($emi, $payment, $validated);
+        $emi->refresh();
         $emi->load('payments');
 
-        return $this->successResponse($emi, 'Payment recorded successfully');
+        return $this->successResponse($emi, 'Payment recorded; unpaid dues were carried to the next EMI');
     }
 
     /**
