@@ -67,8 +67,8 @@ Make sure the following are installed on your machine before you begin:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/autocare.git
-cd autocare
+git clone https://github.com/Rohansingh671/New_AutoCareERP.git
+cd New_AutoCareERP
 ```
 
 ### 2. Install PHP dependencies
@@ -177,8 +177,8 @@ Standard PHPUnit
 Run these commands one after another to get up and running fast:
 
 ```bash
-git clone https://github.com/<your-username>/autocare.git
-cd autocare
+git clone https://github.com/Rohansingh671/New_AutoCareERP.git
+cd New_AutoCareERP
 composer install
 cp .env.example .env          # use 'copy' on Windows CMD
 php artisan key:generate
@@ -316,4 +316,4 @@ Contributions are welcome! Here's how:
 
 ## License
 
-This project is open-sourced under the [MIT License](https://opensource.org/licenses/MIT).
+This project is open-sourced under the [MIT License](LICENSE).
